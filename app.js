@@ -4,7 +4,7 @@
    Supervisoras: semáforo por día, cuadre contra el reporte de PLADE, fotos, correcciones con motivo.
    Administradora: usuarios, cajas y puntos, archivo mensual de fotos. */
 const FB_CONFIG = { apiKey: 'AIzaSyCqlaEjgRwxaqX8CwIJ_PKnd4Jj1lTE_t0', authDomain: 'cierres-fermil.firebaseapp.com', projectId: 'cierres-fermil', storageBucket: 'cierres-fermil.firebasestorage.app', messagingSenderId: '464952528543', appId: '1:464952528543:web:ecdb86d53f8d3274bc1caa' };
-const VERSION = '1.0';
+const VERSION = '1.1';
 const ADMIN_INICIAL = 'administracionfermil@gmail.com';
 const DOMINIO = '@cierres-fermil.app';
 const TOL_BS = 1000, TOL_USD = 0.01;
@@ -262,7 +262,7 @@ VISTAS.semaforo = () => {
   return `<div class="filtros"><div><label for="sFe">Día</label><input type="date" id="sFe" value="${ST.fecha}"></div><div><label for="sTi">Tienda</label><select id="sTi"><option value="todas">Todas mis tiendas</option>${ST.cat.tiendas.filter((t) => misTiendas().includes(t.id)).map((t) => `<option value="${t.id}" ${ST.tienda === t.id ? 'selected' : ''}>${esc(t.nom)}${t.act ? '' : ' (inactiva)'}</option>`).join('')}</select></div></div>
    ${ST.plade ? `<div class="aviso ok">Reporte de PLADE de este día cargado ${ST.plade.por ? 'por ' + esc(ST.plade.por) : ''}.</div>` : `<div class="aviso pv">Todavía no se ha cargado el reporte de PLADE de este día. <button class="btn sec ch" data-v="plade">Cargarlo</button></div>`}
    <div class="kpis"><div class="kpi"><small>Cuadran</small><b>${n('ok')}</b></div><div class="kpi dest"><small>Por revisar</small><b>${n('pv')}</b></div><div class="kpi"><small>Con diferencia o sin cierre</small><b>${n('er')}</b></div><div class="kpi"><small>Cierres recibidos</small><b>${cajas.filter((x) => ST.cierres.has(ST.fecha + '_' + x.c.id)).length} de ${cajas.length}</b></div></div>
-   ${ts.map((t) => `<div class="card"><h3>${esc(t.nom)}</h3>${t.cajas.map((c) => { const e = estadoCaja(c.id), ci = ST.cierres.get(ST.fecha + '_' + c.id), P = ST.plade && ST.plade.cajas[c.id]; return `<div class="caja" ${ci ? `data-det="${esc(ci.id)}"` : ''}><span class="sem ${e.s}"></span><div><b>${esc(c.nom)}</b><span class="nota">${esc(e.t)}${ci && ci.obs ? ' · 💬 tiene observación' : ''}</span></div><div class="der">${ci ? `<b>${usd(conCorr(ci).usd)}</b><span class="nota">${bs(conCorr(ci).bs)}</span>` : ''}${P ? `<span class="nota">${P.nFact} facturas</span>` : ''}</div></div>`; }).join('')}</div>`).join('')}`;
+   ${ts.map((t) => `<div class="card"><h3>${esc(t.nom)}</h3>${t.cajas.map((c) => { const e = estadoCaja(c.id), ci = ST.cierres.get(ST.fecha + '_' + c.id), P = ST.plade && ST.plade.cajas[c.id]; return `<div class="caja" ${ci ? `data-det="${esc(ci.id)}"` : ''}><span class="sem ${e.s}"></span><div><b>${esc(c.nom)}</b><span class="nota">${esc(e.t)}${ci && ci.obs ? ' · 💬 tiene observación' : ''}</span></div><div class="der">${ci ? `<b>${usd(conCorr(ci).usd)}</b><span class="nota">${bs(conCorr(ci).bs)}</span>` : ''}${P ? `<span class="nota">${P.nFact != null ? P.nFact + ' facturas' : 'PLADE ✓'}</span>` : ''}</div></div>`; }).join('')}</div>`).join('')}`;
 };
 async function abrirDetalle(id) {
   const c = ST.cierres.get(id), P = ST.plade && ST.plade.cajas[c.caja], L = cuadre(c, P);
