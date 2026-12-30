@@ -1,0 +1,39 @@
+rules_version = '2';
+// Reglas de seguridad · Cierres de caja Grupo Fermil
+// Se pegan en Firebase → Firestore Database → Reglas → Publicar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function dentro() { return request.auth != null && request.auth.token.email != null; }
+    function em() { return request.auth.token.email.lower(); }
+    function cfgRuta() { return /databases/$(database)/documents/config/usuarios; }
+    function inicial() { return dentro() && em() == 'administracionfermil@gmail.com'; }
+    function yo() { return get(cfgRuta()).data.usuarios[em()]; }
+    function registrado() { return dentro() && exists(cfgRuta()) && em() in get(cfgRuta()).data.usuarios && yo().act == true; }
+    function esAdmin() { return inicial() || (registrado() && yo().rol == 'admin'); }
+    function esSup() { return esAdmin() || (registrado() && yo().rol in ['sup', 'ana']); }
+    function veTienda(t) { return esAdmin() || (registrado() && ('todas' in yo().tiendas || t in yo().tiendas)); }
+    function esMiCaja(c) { return registrado() && yo().rol == 'cajero' && yo().caja == c; }
+
+    match /config/{doc} {
+      allow read: if inicial() || registrado();
+      allow write: if esAdmin();
+    }
+    // Cierre ciego: el cajero lo crea una sola vez y ya no lo puede cambiar.
+    match /cierres/{id} {
+      allow read: if (esSup() && veTienda(resource.data.tienda)) || esMiCaja(resource.data.caja);
+      allow create: if (esMiCaja(request.resource.data.caja) && request.resource.data.por == em() && request.resource.data.tienda in yo().tiendas)
+                    || (esSup() && veTienda(request.resource.data.tienda));
+      allow update: if esSup() && veTienda(resource.data.tienda) && request.resource.data.caja == resource.data.caja && request.resource.data.tienda == resource.data.tienda;
+      allow delete: if esAdmin();
+    }
+    match /fotos/{id} {
+      allow read: if (esSup() && veTienda(resource.data.tienda)) || esMiCaja(resource.data.caja);
+      allow create: if esMiCaja(request.resource.data.caja) || (esSup() && veTienda(request.resource.data.tienda));
+      allow delete: if esAdmin();
+    }
+    match /plade/{fecha} {
+      allow read, create, update: if esSup();
+      allow delete: if esAdmin();
+    }
+  }
+}
