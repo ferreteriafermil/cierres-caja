@@ -1,5 +1,5 @@
 rules_version = '2';
-// Reglas de seguridad · Cierres de caja Grupo Fermil
+// Reglas de seguridad · Cierres y estados financieros Grupo Fermil · v2.0
 // Se pegan en Firebase → Firestore Database → Reglas → Publicar.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -10,30 +10,47 @@ service cloud.firestore {
     function yo() { return get(cfgRuta()).data.usuarios[em()]; }
     function registrado() { return dentro() && exists(cfgRuta()) && em() in get(cfgRuta()).data.usuarios && yo().act == true; }
     function esAdmin() { return inicial() || (registrado() && yo().rol == 'admin'); }
-    function esSup() { return esAdmin() || (registrado() && yo().rol in ['sup', 'ana']); }
+    function perm(m) { return yo().get('p', {}).get(m, ''); }
+    function puede(m) { return esAdmin() || (registrado() && perm(m) != ''); }
+    function edita(m) { return esAdmin() || (registrado() && perm(m) == 'e'); }
     function veTienda(t) { return esAdmin() || (registrado() && ('todas' in yo().tiendas || t in yo().tiendas)); }
     function esMiCaja(c) { return registrado() && yo().rol == 'cajero' && yo().caja == c; }
+    function veCierres() { return puede('semaforo') || puede('fotos') || puede('divisas') || puede('tesoreria') || puede('ef') || puede('inicio') || puede('cierre'); }
+    function editaMes() { return edita('gastos') || edita('compras') || edita('ajustes') || edita('creditos') || edita('cashea') || edita('ef') || edita('utilidad') || edita('divisas'); }
 
     match /config/{doc} {
       allow read: if inicial() || registrado();
-      allow write: if esAdmin();
+      allow write: if esAdmin() || (doc == 'catalogo' && edita('config'));
     }
     // Cierre ciego: el cajero lo crea una sola vez y ya no lo puede cambiar.
     match /cierres/{id} {
-      allow read: if (esSup() && veTienda(resource.data.tienda)) || esMiCaja(resource.data.caja);
+      allow read: if esAdmin() || (registrado() && resource == null) || (veCierres() && yo().rol != 'cajero' && veTienda(resource.data.tienda)) || esMiCaja(resource.data.caja);
       allow create: if (esMiCaja(request.resource.data.caja) && request.resource.data.por == em() && request.resource.data.tienda in yo().tiendas)
-                    || (esSup() && veTienda(request.resource.data.tienda));
-      allow update: if esSup() && veTienda(resource.data.tienda) && request.resource.data.caja == resource.data.caja && request.resource.data.tienda == resource.data.tienda;
+                    || (edita('semaforo') && veTienda(request.resource.data.tienda));
+      allow update: if (edita('semaforo') || edita('fotos') || edita('divisas')) && veTienda(resource.data.tienda)
+                    && request.resource.data.caja == resource.data.caja && request.resource.data.tienda == resource.data.tienda;
       allow delete: if esAdmin();
     }
     match /fotos/{id} {
-      allow read: if (esSup() && veTienda(resource.data.tienda)) || esMiCaja(resource.data.caja);
-      allow create: if esMiCaja(request.resource.data.caja) || (esSup() && veTienda(request.resource.data.tienda));
+      allow read: if esAdmin() || (registrado() && resource == null) || ((puede('semaforo') || puede('fotos')) && veTienda(resource.data.tienda)) || esMiCaja(resource.data.caja);
+      allow create: if esMiCaja(request.resource.data.caja) || (edita('semaforo') && veTienda(request.resource.data.tienda));
       allow delete: if esAdmin();
     }
+    // Lo que sube el robot (o el Excel de PLADE). El usuario robot es tipo Supervisora.
     match /plade/{fecha} {
-      allow read, create, update: if esSup();
+      allow read: if esAdmin() || (registrado() && yo().rol != 'cajero');
+      allow create, update: if edita('robot') || edita('semaforo') || (registrado() && yo().rol in ['sup', 'ana']);
       allow delete: if esAdmin();
+    }
+    // Datos del mes por tienda: gastos, compras, N/A, créditos, Cashea, divisas, estado financiero.
+    match /meses/{id} {
+      allow read: if esAdmin() || (registrado() && yo().rol != 'cajero' && (resource == null || veTienda(resource.data.tienda)));
+      allow create, update: if editaMes() && veTienda(request.resource.data.tienda);
+      allow delete: if esAdmin();
+    }
+    match /tasas/{mes} {
+      allow read: if esAdmin() || (registrado() && yo().rol != 'cajero');
+      allow write: if edita('tasa');
     }
   }
 }

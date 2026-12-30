@@ -1,0 +1,19 @@
+/* Ajustes del sistema real sobre el estilo del prototipo */
+.login .lhead{background:#fff;padding:18px 0 4px;text-align:center}.login .lhead img{height:64px;width:auto;display:inline-block}
+.login .err{color:var(--erl);min-height:18px;font-size:13px;margin:-2px 0 8px}
+.login label{display:block;font-size:13px;font-weight:bold;margin-bottom:4px}
+.side .nav{overflow:auto;flex:1}
+.fmini{position:relative;display:inline-block}.fmini img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--borde)}
+.fmini .x{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:var(--erl);color:#fff;cursor:pointer;font-size:12px}
+.slot .fmini img{width:90px;height:90px;max-height:none}
+.caja{display:grid;grid-template-columns:16px 1fr auto;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--borde)}.caja.clic{cursor:pointer}.caja.clic:hover{background:var(--claro)}
+.caja .der{text-align:right;display:flex;flex-direction:column}.caja .nota{display:block}
+.sem{width:14px;height:14px;border-radius:50%;background:#ccc}.sem.ok{background:#2e7d32}.sem.pv{background:var(--ama)}.sem.er{background:var(--erl)}.sem.gr{background:#ccc}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--borde);border-radius:999px;padding:4px 10px;font-size:12px;background:#fff;cursor:pointer;white-space:nowrap}
+.chkl{display:inline-flex;gap:6px;align-items:center;font-weight:normal;font-size:13px}
+.fotos{display:flex;flex-wrap:wrap;gap:10px}
+.cin:disabled,input:disabled,select:disabled,textarea:disabled{background:#f4f5f4;color:#444}
+table.ord th{cursor:pointer;user-select:none}table.ord th[data-dir=asc]::after{content:' ▲';font-size:9px}table.ord th[data-dir=desc]::after{content:' ▼';font-size:9px}
+.modal .dlg{max-width:980px;width:100%}
+.modal img{max-width:100%}
+.vacio{padding:26px;text-align:center;color:var(--gris)}.vacio b{display:block;color:var(--negro);margin-bottom:6px;font-size:15px}
