@@ -140,7 +140,7 @@ VISTAS.inicio = () => {
   const sinCierre = ts.flatMap((t) => t.cajas.filter((k) => P && P.cajas[k.id] && !ST.dia.cierres.get(ST.fecha + '_' + k.id)));
   const tot = suma(ts, totT);
   const al = [];
-  if (!P) al.push(['media', 'Falta el reporte de PLADE de este día', 'El robot lo sube solo a las 11:30 p. m. También puedes cargarlo a mano en Robot PLADE.', 'robot']);
+  if (!P) al.push(['media', 'Falta el reporte de PLADE de este día', 'El robot lo sube solo 30 minutos después del cierre (7:30 p. m.; sábado 6:30 p. m.; domingo 1:30 p. m.). También puedes cargarlo a mano en Robot PLADE.', 'robot']);
   if (!tz) al.push(['media', 'Falta la tasa especial del día', 'Sin tasa, los bolívares no se pueden pasar a dólares en el panel ni en el estado financiero.', 'tasa']);
   sinCierre.forEach((k) => al.push(['alta', `${nomCaja(k.id)}: vendió en PLADE y no envió su cierre`, 'Avisar al cajero para que lo envíe desde su teléfono.', 'semaforo']));
   ST.dia.cierres.forEach((c) => { if (c.obs) al.push(['info', `${nomCaja(c.caja)} dejó una observación`, c.obs, 'semaforo']); });
@@ -157,7 +157,7 @@ const METS = [['usd', 'Divisas $'], ['bs', 'Bolívares'], ['pto', 'Puntos Bs'], 
 VISTAS.semaforo = () => {
   const P = ST.dia.plade;
   let h = tit(`Semáforo de cajas · ${fechaVE(ST.fecha)}`, `Verde: cuadró · amarillo: diferencia dentro de la tolerancia (Bs ${nf(TOL_BS, 0)}) · rojo: revisar. Divisas, Zelle, Binance y Cashea deben ser exactos.`);
-  h += P ? `<div class="aviso ok">Reporte de PLADE de este día cargado por ${esc(P.por || '—')}${P.ts ? ' · ' + new Date(P.ts).toLocaleString('es-VE') : ''}.</div>` : `<div class="aviso pv">Todavía no está el reporte de PLADE de este día. El robot lo sube a las 11:30 p. m. ${edita('robot') ? '<button class="btn sec ch" data-v="robot">Cargarlo a mano</button>' : ''}</div>`;
+  h += P ? `<div class="aviso ok">Reporte de PLADE de este día cargado por ${esc(P.por || '—')}${P.ts ? ' · ' + new Date(P.ts).toLocaleString('es-VE') : ''}.</div>` : `<div class="aviso pv">Todavía no está el reporte de PLADE de este día. El robot lo sube 30 minutos después del cierre de la tienda. ${edita('robot') ? '<button class="btn sec ch" data-v="robot">Cargarlo a mano</button>' : ''}</div>`;
   tiendasMias().map((id) => ST.cat.tiendas.find((t) => t.id === id)).filter((t) => t.act || t.cajas.some((k) => ST.dia.cierres.get(ST.fecha + '_' + k.id))).forEach((t) => {
     h += `<div class="card"><h3>${esc(t.nom)}</h3><div class="tw"><table class="ord"><thead><tr><th>Caja</th><th>Estado</th><th>Cajero</th>${METS.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr></thead><tbody>${t.cajas.map((k) => {
       const c = ST.dia.cierres.get(ST.fecha + '_' + k.id), p = P && P.cajas[k.id], e = estadoCaja(k.id);
