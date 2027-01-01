@@ -101,6 +101,7 @@ document.addEventListener('change', async (e) => {
   if (d.rowchk) { const [c, i, k] = d.rowchk.split('|'); filas(c)[+i][k] = x.checked; guardarLuego(c, () => guardarMes(c, filas(c)), 10); return repintar(); }
   if (d.cfga) { ST.cat.cuentas[+d.cfga].act = x.checked; return repintar(); }
   if (d.tact) { ST.cat.tiendas[+d.tact].act = x.checked; return; }
+  if (d.cotra && x.value) { const [i, j, k] = d.cotra.split('|'), c = ST.cat.tiendas[+i].cajas[+j]; c[k] = [...new Set([...(c[k] || []), x.value])]; return repintar(); }
   if (d.ccta) { const [i, j, k] = d.ccta.split('|'), c = ST.cat.tiendas[+i].cajas[+j]; c[k] = $$(`input[data-ccta="${i}|${j}|${k}"]:checked`).map((y) => y.value); return; }
   if (d.bill || d.pg || d.lt || d.b || d.row || d.mes || d.ef || d.efd || d.util || d.tasa) return repintar();
 });
