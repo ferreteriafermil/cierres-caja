@@ -17,3 +17,9 @@ table.ord th{cursor:pointer;user-select:none}table.ord th[data-dir=asc]::after{c
 .modal .dlg{max-width:980px;width:100%}
 .modal img{max-width:100%}
 .vacio{padding:26px;text-align:center;color:var(--gris)}.vacio b{display:block;color:var(--negro);margin-bottom:6px;font-size:15px}
+/* Entrada: fondo verde y el cuadro resaltado */
+.login{background:radial-gradient(circle at 20% 15%,#0a8a0a 0%,#006300 45%,#003d00 100%)!important}
+.login .caja{box-shadow:0 18px 60px rgba(0,0,0,.45),0 0 0 4px rgba(244,208,17,.35)!important;border-bottom:6px solid var(--ama)}
+.login .lhead{padding:22px 0 6px}
+.login input:focus{outline:none;border-color:var(--verde);box-shadow:0 0 0 3px rgba(0,99,0,.18)}
+.login .mini{color:var(--gris)}
