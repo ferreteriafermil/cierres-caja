@@ -6,8 +6,8 @@
 .fmini{position:relative;display:inline-block}.fmini img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--borde)}
 .fmini .x{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:var(--erl);color:#fff;cursor:pointer;font-size:12px}
 .slot .fmini img{width:90px;height:90px;max-height:none}
-.caja{display:grid;grid-template-columns:16px 1fr auto;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--borde)}.caja.clic{cursor:pointer}.caja.clic:hover{background:var(--claro)}
-.caja .der{text-align:right;display:flex;flex-direction:column}.caja .nota{display:block}
+.main .caja{display:grid;grid-template-columns:16px 1fr auto;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--borde)}.main .caja.clic{cursor:pointer}.main .caja.clic:hover{background:var(--claro)}
+.caja .der{text-align:right;display:flex;flex-direction:column}.main .caja .nota{display:block}
 .sem{width:14px;height:14px;border-radius:50%;background:#ccc}.sem.ok{background:#2e7d32}.sem.pv{background:var(--ama)}.sem.er{background:var(--erl)}.sem.gr{background:#ccc}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--borde);border-radius:999px;padding:4px 10px;font-size:12px;background:#fff;cursor:pointer;white-space:nowrap}
 .chkl{display:inline-flex;gap:6px;align-items:center;font-weight:normal;font-size:13px}
