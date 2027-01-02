@@ -8,7 +8,7 @@ const FotosTel = {
   async limpiar() { const d = await this.abrir(); if (!d) return; await new Promise((ok) => { const t = d.transaction('fotos', 'readwrite'); t.objectStore('fotos').clear(); t.oncomplete = ok; t.onerror = ok; }); }
 };
 const claveBorr = () => 'fermil.cierre2.' + ST.user;
-const borrVacio = (caja, fecha = hoyISO()) => { const k = cajaDe(caja) || { pto: [] };
+const borrVacio = (caja, fecha = hoyISO()) => { const k = { pto: [...new Set(grupoDe(caja).flatMap((id) => (cajaDe(id) || {}).pto || []))] };
   return { fecha, caja, ini: { usd: {}, bs: {} }, iniAuto: false, fis: { usd: {}, bs: {} }, adm: { usd: {}, bs: {} }, pagos: [], puntos: (k.pto || []).map((c) => ({ cta: c, lotes: [{ l: '', m: '' }], fotos: [] })), zelle: '', usdt: '', cashea: '', fotos: { cas: [], man: [] }, obs: '' }; };
 function guardarBorrador() { try { localStorage.setItem(claveBorr(), JSON.stringify(ST.borr)); } catch { /* sin espacio */ } }
 async function prepararCierre() {
@@ -55,7 +55,7 @@ function cuadre(c, P) {
   return L.filter((x) => x.dec || x.pl);
 }
 const peor = (L) => !L ? 'na' : L.some((x) => x.est === 'er') ? 'er' : L.some((x) => x.est === 'sp') ? 'sp' : L.some((x) => x.est === 'pv') ? 'pv' : 'ok';
-function estadoCaja(cajaId) { const c = ST.dia.cierres.get(ST.dia.fecha + '_' + cajaId), P = ST.dia.plade && ST.dia.plade.cajas[cajaId]; if (!c) return P ? 'na' : null; if (c.rev) return 'rv'; return peor(cuadre(c, P)); }
+function estadoCaja(cajaId) { cajaId = principalDe(cajaId); const c = ST.dia.cierres.get(ST.dia.fecha + '_' + cajaId), P = pladeGrupo(ST.dia.plade, cajaId); if (!c) return P ? 'na' : null; if (c.rev) return 'rv'; return peor(cuadre(c, P)); }
 const fmt = (mon, v) => mon === '$' ? usd(v) : bs(v);
 function tablaCuadre(L) {
   return `<div class="tw"><table><thead><tr><th>Método</th><th class="r">Declarado</th><th class="r">Según PLADE</th><th class="r">Diferencia</th><th>Estado</th>${edita('semaforo') ? '<th class="noimp"></th>' : ''}</tr></thead><tbody>${L.map((l) => `<tr><td><b>${esc(l.lab)}</b></td><td class="r">${fmt(l.mon, l.dec)}</td><td class="r">${l.pl == null ? '—' : fmt(l.mon, l.pl)}</td><td class="r" style="color:${l.dif < -0.009 ? 'var(--erl)' : l.dif > 0.009 ? 'var(--pvl)' : 'var(--okl)'}">${l.dif == null ? '' : (l.dif > 0 ? '+' : '') + fmt(l.mon, l.dif)}</td><td>${PILL[l.est]}</td>${edita('semaforo') ? `<td class="noimp"><button class="btn sec ch" data-corr="${esc(l.campo)}" data-lab="${esc(l.lab)}" data-val="${l.dec}">Corregir</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
@@ -78,7 +78,7 @@ VISTAS.cierre = () => {
   const caja = b.caja, t = tiendaDe(caja), hoy = ST.mis && ST.mis.find((c) => c.fecha === b.fecha);
   const paso = (n, tt, p) => `<div class="paso"><span>${n}</span><div><b>${tt}</b>${p ? `<small>${p}</small>` : ''}</div></div>`;
   const ctas = ST.cat.cuentas.filter((c) => c.act && c.ti === t.id && !b.puntos.some((p) => p.cta === c.p));
-  const head = tit(`Cierre de caja · ${esc(nomCaja(caja))}`, `${esc(t.nom)} · No verás lo que registró PLADE: es un cierre ciego.`);
+  const G = grupoDe(caja), head = tit(`Cierre de caja · ${esc(nomCaja(caja))}`, `${esc(t.nom)}${G.length > 1 ? ' · Incluye ' + G.slice(1).map((x) => esc(nomCaja(x))).join(' y ') + ': cuenta todo el dinero de la gaveta junto' : ''} · No verás lo que registró PLADE: es un cierre ciego.`);
   if (hoy) return head + `<div class="aviso ok"><b>Ya enviaste el cierre del ${fechaVE(b.fecha)}.</b> Si hay un error, avísale a la supervisora: solo ella puede corregir.</div>` + misCierres() + `<div class="card form"><div class="f a6"><label for="cFe">Hacer el cierre de otro día</label><input type="date" id="cFe" value="${b.fecha}" max="${hoyISO()}"></div></div>`;
   return head + `<div class="card form"><div class="f a4"><label for="cFe">Día del cierre</label><input type="date" id="cFe" value="${b.fecha}" max="${hoyISO()}"></div><div class="f a8"><div class="aviso in" style="margin:18px 0 0">Lo que escribas se guarda en el teléfono hasta que lo envíes.</div></div></div>
    <form id="fCierre">
@@ -137,7 +137,7 @@ VISTAS.inicio = () => {
   const totT = (t) => suma(t.cajas, (k) => { const p = P && P.cajas[k.id]; if (!p) return 0; const b = num(p.bs) + suma(Object.values(p.pto || {})) + suma(Object.values(p.pm || {})); return num(p.usd) + num(p.zelle) + num(p.usdt) + num(p.cashea) + (tz ? b / tz : 0); });
   const est = ts.flatMap((t) => t.cajas.map((k) => estadoCaja(k.id))).filter(Boolean);
   const cnt = (e) => est.filter((x) => x === e).length;
-  const sinCierre = ts.flatMap((t) => t.cajas.filter((k) => P && P.cajas[k.id] && !ST.dia.cierres.get(ST.fecha + '_' + k.id)));
+  const sinCierre = [...new Set(ts.flatMap((t) => t.cajas.filter((k) => P && P.cajas[k.id] && !ST.dia.cierres.get(ST.fecha + '_' + principalDe(k.id))).map((k) => principalDe(k.id))))].map((id) => ({ id }));
   const tot = suma(ts, totT);
   const al = [];
   if (!P) al.push(['media', 'Falta el reporte de PLADE de este día', 'El robot lo sube solo 30 minutos después del cierre (7:30 p. m.; sábado 6:30 p. m.; domingo 1:30 p. m.). También puedes cargarlo a mano en Robot PLADE.', 'robot']);
@@ -160,17 +160,17 @@ VISTAS.semaforo = () => {
   h += P ? `<div class="aviso ok">Reporte de PLADE de este día cargado por ${esc(P.por || '—')}${P.ts ? ' · ' + new Date(P.ts).toLocaleString('es-VE') : ''}.</div>` : `<div class="aviso pv">Todavía no está el reporte de PLADE de este día. El robot lo sube 30 minutos después del cierre de la tienda. ${edita('robot') ? '<button class="btn sec ch" data-v="robot">Cargarlo a mano</button>' : ''}</div>`;
   tiendasMias().map((id) => ST.cat.tiendas.find((t) => t.id === id)).filter((t) => t.act || t.cajas.some((k) => ST.dia.cierres.get(ST.fecha + '_' + k.id))).forEach((t) => {
     h += `<div class="card"><h3>${esc(t.nom)}</h3><div class="tw"><table class="ord"><thead><tr><th>Caja</th><th>Estado</th><th>Cajero</th>${METS.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr></thead><tbody>${t.cajas.map((k) => {
-      const c = ST.dia.cierres.get(ST.fecha + '_' + k.id), p = P && P.cajas[k.id], e = estadoCaja(k.id);
+      const sec = principalDe(k.id) !== k.id, c = ST.dia.cierres.get(ST.fecha + '_' + principalDe(k.id)), p = P && P.cajas[k.id], e = estadoCaja(k.id);
       const v = (m) => !p ? '' : m === 'pto' || m === 'pm' ? nf(suma(Object.values(p[m] || {}))) : m === 'bs' ? nf(p.bs) : nf(p[m]);
-      return `<tr class="${c ? 'clic' : ''}" ${c ? `data-det="${esc(c.id)}"` : ''}><td><b>${esc(k.nom)}</b><div class="nota">${esc(k.id)}</div></td><td>${e ? PILL[e] : '<span class="nota">Sin movimiento</span>'}${c && c.obs ? ' 💬' : ''}</td><td>${c ? esc(c.nom || c.por) : '<span class="nota">—</span>'}</td>${METS.map(([m]) => `<td class="r">${v(m)}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></div>`;
+      return `<tr class="${c ? 'clic' : ''}" ${c ? `data-det="${esc(c.id)}"` : ''}><td><b>${esc(k.nom)}</b><div class="nota">${esc(k.id)}${sec ? ' · se cierra con ' + esc(nomCaja(principalDe(k.id))) : ''}</div></td><td>${e ? PILL[e] : '<span class="nota">Sin movimiento</span>'}${c && c.obs ? ' 💬' : ''}</td><td>${c ? esc(c.nom || c.por) : '<span class="nota">—</span>'}</td>${METS.map(([m]) => `<td class="r">${v(m)}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></div>`;
   });
   return h + '<p class="mini">Las cifras son las de PLADE. Clic en una caja con cierre para ver su cuadre, las fotos y corregir.</p>';
 };
 async function abrirDetalle(id) {
   const c = ST.dia.cierres.get(id); if (!c) return; ST.det = id;
-  const P = ST.dia.plade && ST.dia.plade.cajas[c.caja], L = cuadre(c, P), D = declarado(c);
+  const P = pladeGrupo(ST.dia.plade, c.caja), L = cuadre(c, P), D = declarado(c), G = grupoDe(c.caja);
   const fotos = c.listaFotos || [];
-  const html = `<div class="aviso ${c.rev ? 'ok' : 'in'}">${c.rev ? `Revisado por ${esc(c.rev.por)}.` : 'Enviado por el cajero, por revisar.'} Enviado por ${esc(c.nom || c.por)} el ${new Date(c.ts).toLocaleString('es-VE')}</div>
+  const html = (G.length > 1 ? `<div class="aviso in">Esta caja se cierra junto con ${G.slice(1).map((x) => '<b>' + esc(nomCaja(x)) + '</b>').join(', ')}: lo de PLADE es la suma de ${G.length} usuarios de caja.</div>` : '') + `<div class="aviso ${c.rev ? 'ok' : 'in'}">${c.rev ? `Revisado por ${esc(c.rev.por)}.` : 'Enviado por el cajero, por revisar.'} Enviado por ${esc(c.nom || c.por)} el ${new Date(c.ts).toLocaleString('es-VE')}</div>
    ${c.obs ? `<div class="aviso pv"><b>Observación del cajero:</b> ${esc(c.obs)}</div>` : ''}
    ${tablaCuadre(L)}
    <h4 class="sub">Cómo se calculó el efectivo</h4><div class="nota">Divisas: contó ${usd(D.fisUsd)} − caja inicial ${usd(D.iniUsd)} + pagos desde caja ${usd(D.pagUsd)} = <b>${usd(D.usd)}</b>. Envió a administración ${usd(D.admUsd)}.<br>Bolívares: contó ${bs(D.fisBs)} − caja inicial ${bs(D.iniBs)} + pagos ${bs(D.pagBs)} = <b>${bs(D.bs)}</b>. Envió a administración ${bs(D.admBs)}.${c.iniAuto ? '' : '<br><b>La caja inicial la escribió el cajero</b> (no había cierre anterior).'}</div>

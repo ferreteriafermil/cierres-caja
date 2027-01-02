@@ -126,6 +126,15 @@ const esCajero = () => !esAdmin() && ST.me && ST.me.rol === 'cajero';
 const tiendasMias = () => { const ts = ST.cat.tiendas.map((t) => t.id); if (esAdmin() || !ST.me || (ST.me.tiendas || []).includes('todas')) return ts; return ts.filter((t) => (ST.me.tiendas || []).includes(t)); };
 const tiendaDe = (caja) => ST.cat.tiendas.find((t) => t.cajas.some((c) => c.id === caja));
 const cajaDe = (caja) => { for (const t of ST.cat.tiendas) { const c = t.cajas.find((x) => x.id === caja); if (c) return c; } return null; };
+const principalDe = (id) => { const k = cajaDe(id); return k && k.con && cajaDe(k.con) ? k.con : id; };
+const grupoDe = (id) => { const pr = principalDe(id), t = tiendaDe(pr); return t ? [pr, ...t.cajas.filter((k) => k.con === pr && k.id !== pr).map((k) => k.id)] : [id]; };
+/* Suma lo de PLADE de todas las cajas que se cierran juntas (p. ej. Caja 1 + Caja fiscal 1) */
+function pladeGrupo(PL, id) {
+  if (!PL) return null; const ids = grupoDe(id), L = ids.map((k) => PL.cajas[k]).filter(Boolean); if (!L.length) return null;
+  const o = { usd: 0, bs: 0, zelle: 0, usdt: 0, cashea: 0, otro: 0, pto: {}, pm: {} };
+  L.forEach((c) => { ['usd', 'bs', 'zelle', 'usdt', 'cashea', 'otro'].forEach((k) => o[k] += num(c[k])); ['pto', 'pm'].forEach((k) => Object.entries(c[k] || {}).forEach(([a, v]) => o[k][a] = (o[k][a] || 0) + num(v))); });
+  return o;
+}
 const nomCaja = (caja) => (cajaDe(caja) || {}).nom || caja;
 const nomTienda = (id) => id === 'FRA' ? 'Franquicia Fermil' : (ST.cat.tiendas.find((t) => t.id === id) || {}).nom || id;
 const tiendaAct = () => ST.cat.tiendas.find((t) => t.id === ST.tienda) || ST.cat.tiendas[0];
