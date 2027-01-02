@@ -55,10 +55,24 @@ function cuadre(c, P) {
   return L.filter((x) => x.dec || x.pl);
 }
 const peor = (L) => !L ? 'na' : L.some((x) => x.est === 'er') ? 'er' : L.some((x) => x.est === 'sp') ? 'sp' : L.some((x) => x.est === 'pv') ? 'pv' : 'ok';
-function estadoCaja(cajaId) { cajaId = principalDe(cajaId); const c = ST.dia.cierres.get(ST.dia.fecha + '_' + cajaId), P = pladeGrupo(ST.dia.plade, cajaId); if (!c) return P ? 'na' : null; if (c.rev) return 'rv'; return peor(cuadre(c, P)); }
+const valCaja = (Pk, campo) => !Pk ? 0 : campo.startsWith('pto:') ? num((Pk.pto || {})[campo.slice(4)]) : num(Pk[campo]);
+/* Líneas del cuadre que le tocan a un usuario de caja: el efectivo, Zelle, Binance y Cashea van en la caja principal; cada punto va en la caja cuya cuenta lo registró */
+function lineasDe(cajaId, L) {
+  const pr = principalDe(cajaId), G = grupoDe(pr), PL = ST.dia.plade;
+  return L.filter((l) => { if (!l.campo.startsWith('pto:')) return cajaId === pr;
+    const dueno = G.find((k) => valCaja(PL && PL.cajas[k], l.campo)) || G.find((k) => ((cajaDe(k) || {}).pto || []).includes(l.campo.slice(4))) || pr; return dueno === cajaId; });
+}
+function estadoCaja(cajaId, detalle) {
+  const pr = principalDe(cajaId), c = ST.dia.cierres.get(ST.dia.fecha + '_' + pr), P = pladeGrupo(ST.dia.plade, pr);
+  if (!c) return detalle ? { e: P ? 'na' : null, mal: [] } : (P ? 'na' : null);
+  if (c.rev) return detalle ? { e: 'rv', mal: [] } : 'rv';
+  const L = cuadre(c, P), mios = grupoDe(pr).length > 1 ? lineasDe(cajaId, L) : L, e = mios.length ? peor(mios) : 'ok';
+  return detalle ? { e, mal: mios.filter((l) => l.est === 'er' || l.est === 'pv') } : (cajaId === pr ? peor(L) : e);
+}
 const fmt = (mon, v) => mon === '$' ? usd(v) : bs(v);
-function tablaCuadre(L) {
-  return `<div class="tw"><table><thead><tr><th>Método</th><th class="r">Declarado</th><th class="r">Según PLADE</th><th class="r">Diferencia</th><th>Estado</th>${edita('semaforo') ? '<th class="noimp"></th>' : ''}</tr></thead><tbody>${L.map((l) => `<tr><td><b>${esc(l.lab)}</b></td><td class="r">${fmt(l.mon, l.dec)}</td><td class="r">${l.pl == null ? '—' : fmt(l.mon, l.pl)}</td><td class="r" style="color:${l.dif < -0.009 ? 'var(--erl)' : l.dif > 0.009 ? 'var(--pvl)' : 'var(--okl)'}">${l.dif == null ? '' : (l.dif > 0 ? '+' : '') + fmt(l.mon, l.dif)}</td><td>${PILL[l.est]}</td>${edita('semaforo') ? `<td class="noimp"><button class="btn sec ch" data-corr="${esc(l.campo)}" data-lab="${esc(l.lab)}" data-val="${l.dec}">Corregir</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+function tablaCuadre(L, G = [], PL = null) {
+  const multi = G.length > 1, cs = edita('semaforo');
+  return `<div class="tw"><table><thead><tr><th>Método</th>${multi ? G.map((k) => `<th class="r">PLADE · ${esc(nomCaja(k))}</th>`).join('') : ''}<th class="r">${multi ? 'Total PLADE' : 'Según PLADE'}</th><th class="r">Declarado</th><th class="r">Diferencia</th><th>Estado</th>${cs ? '<th class="noimp"></th>' : ''}</tr></thead><tbody>${L.map((l) => `<tr><td><b>${esc(l.lab)}</b>${multi && l.campo.startsWith('pto:') ? `<div class="nota">usuario: ${esc(nomCaja(G.find((k) => lineasDe(k, [l]).length) || G[0]))}</div>` : ''}</td>${multi ? G.map((k) => { const v = valCaja(PL && PL.cajas[k], l.campo); return `<td class="r">${v ? fmt(l.mon, v) : '<span class="nota">—</span>'}</td>`; }).join('') : ''}<td class="r"><b>${l.pl == null ? '—' : fmt(l.mon, l.pl)}</b></td><td class="r">${fmt(l.mon, l.dec)}</td><td class="r" style="color:${l.dif < -0.009 ? 'var(--erl)' : l.dif > 0.009 ? 'var(--pvl)' : 'var(--okl)'}">${l.dif == null ? '' : (l.dif > 0 ? '+' : '') + fmt(l.mon, l.dif)}</td><td>${PILL[l.est]}</td>${cs ? `<td class="noimp"><button class="btn sec ch" data-corr="${esc(l.campo)}" data-lab="${esc(l.lab)}" data-val="${l.dec}">Corregir</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 }
 
 /* ---------- Formulario del cajero ---------- */
@@ -157,12 +171,12 @@ const METS = [['usd', 'Divisas $'], ['bs', 'Bolívares'], ['pto', 'Puntos Bs'], 
 VISTAS.semaforo = () => {
   const P = ST.dia.plade;
   let h = tit(`Semáforo de cajas · ${fechaVE(ST.fecha)}`, `Verde: cuadró · amarillo: diferencia dentro de la tolerancia (Bs ${nf(TOL_BS, 0)}) · rojo: revisar. Divisas, Zelle, Binance y Cashea deben ser exactos.`);
-  h += P ? `<div class="aviso ok">Reporte de PLADE de este día cargado por ${esc(P.por || '—')}${P.ts ? ' · ' + new Date(P.ts).toLocaleString('es-VE') : ''}.</div>` : `<div class="aviso pv">Todavía no está el reporte de PLADE de este día. El robot lo sube 30 minutos después del cierre de la tienda. ${edita('robot') ? '<button class="btn sec ch" data-v="robot">Cargarlo a mano</button>' : ''}</div>`;
+  h += P ? `<div class="aviso ok">Reporte de PLADE de este día cargado por ${esc(P.por || '—')}${P.ts ? ' · ' + new Date(P.ts).toLocaleString('es-VE') : ''}</div>` : `<div class="aviso pv">Todavía no está el reporte de PLADE de este día. El robot lo sube 30 minutos después del cierre de la tienda. ${edita('robot') ? '<button class="btn sec ch" data-v="robot">Cargarlo a mano</button>' : ''}</div>`;
   tiendasMias().map((id) => ST.cat.tiendas.find((t) => t.id === id)).filter((t) => t.act || t.cajas.some((k) => ST.dia.cierres.get(ST.fecha + '_' + k.id))).forEach((t) => {
     h += `<div class="card"><h3>${esc(t.nom)}</h3><div class="tw"><table class="ord"><thead><tr><th>Caja</th><th>Estado</th><th>Cajero</th>${METS.map(([, l]) => `<th class="r">${l}</th>`).join('')}</tr></thead><tbody>${t.cajas.map((k) => {
-      const sec = principalDe(k.id) !== k.id, c = ST.dia.cierres.get(ST.fecha + '_' + principalDe(k.id)), p = P && P.cajas[k.id], e = estadoCaja(k.id);
+      const sec = principalDe(k.id) !== k.id, c = ST.dia.cierres.get(ST.fecha + '_' + principalDe(k.id)), p = P && P.cajas[k.id], ED = estadoCaja(k.id, true), e = ED.e;
       const v = (m) => !p ? '' : m === 'pto' || m === 'pm' ? nf(suma(Object.values(p[m] || {}))) : m === 'bs' ? nf(p.bs) : nf(p[m]);
-      return `<tr class="${c ? 'clic' : ''}" ${c ? `data-det="${esc(c.id)}"` : ''}><td><b>${esc(k.nom)}</b><div class="nota">${esc(k.id)}${sec ? ' · se cierra con ' + esc(nomCaja(principalDe(k.id))) : ''}</div></td><td>${e ? PILL[e] : '<span class="nota">Sin movimiento</span>'}${c && c.obs ? ' 💬' : ''}</td><td>${c ? esc(c.nom || c.por) : '<span class="nota">—</span>'}</td>${METS.map(([m]) => `<td class="r">${v(m)}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></div>`;
+      return `<tr class="${c ? 'clic' : ''}" ${c ? `data-det="${esc(c.id)}"` : ''}><td><b>${esc(k.nom)}</b><div class="nota">${esc(k.id)}${sec ? ' · se cierra con ' + esc(nomCaja(principalDe(k.id))) : ''}</div></td><td>${e ? PILL[e] : '<span class="nota">Sin movimiento</span>'}${c && c.obs && !sec ? ' 💬' : ''}${ED.mal.length ? `<div class="nota" style="color:var(--erl)">${ED.mal.map((l) => esc(l.lab) + ' ' + (l.dif > 0 ? '+' : '') + fmt(l.mon, l.dif)).join('<br>')}</div>` : ''}</td><td>${c ? esc(c.nom || c.por) : '<span class="nota">—</span>'}</td>${METS.map(([m]) => `<td class="r">${v(m)}</td>`).join('')}</tr>`; }).join('')}${P ? `<tr class="tot"><td colspan="3">Total de la tienda</td>${METS.map(([m]) => `<td class="r">${nf(suma(t.cajas, (k) => { const p = P.cajas[k.id]; return !p ? 0 : m === 'pto' || m === 'pm' ? suma(Object.values(p[m] || {})) : num(p[m]); }))}</td>`).join('')}</tr>` : ''}</tbody></table></div></div>`;
   });
   return h + '<p class="mini">Las cifras son las de PLADE. Clic en una caja con cierre para ver su cuadre, las fotos y corregir.</p>';
 };
@@ -172,7 +186,7 @@ async function abrirDetalle(id) {
   const fotos = c.listaFotos || [];
   const html = (G.length > 1 ? `<div class="aviso in">Esta caja se cierra junto con ${G.slice(1).map((x) => '<b>' + esc(nomCaja(x)) + '</b>').join(', ')}: lo de PLADE es la suma de ${G.length} usuarios de caja.</div>` : '') + `<div class="aviso ${c.rev ? 'ok' : 'in'}">${c.rev ? `Revisado por ${esc(c.rev.por)}.` : 'Enviado por el cajero, por revisar.'} Enviado por ${esc(c.nom || c.por)} el ${new Date(c.ts).toLocaleString('es-VE')}</div>
    ${c.obs ? `<div class="aviso pv"><b>Observación del cajero:</b> ${esc(c.obs)}</div>` : ''}
-   ${tablaCuadre(L)}
+   ${tablaCuadre(L, G, ST.dia.plade)}
    <h4 class="sub">Cómo se calculó el efectivo</h4><div class="nota">Divisas: contó ${usd(D.fisUsd)} − caja inicial ${usd(D.iniUsd)} + pagos desde caja ${usd(D.pagUsd)} = <b>${usd(D.usd)}</b>. Envió a administración ${usd(D.admUsd)}.<br>Bolívares: contó ${bs(D.fisBs)} − caja inicial ${bs(D.iniBs)} + pagos ${bs(D.pagBs)} = <b>${bs(D.bs)}</b>. Envió a administración ${bs(D.admBs)}.${c.iniAuto ? '' : '<br><b>La caja inicial la escribió el cajero</b> (no había cierre anterior).'}</div>
    ${(c.pagos || []).length ? `<div class="nota" style="margin-top:6px">Pagos: ${c.pagos.map((p) => esc(p.c) + ' ' + (p.mon === '$' ? usd(num(p.v)) : bs(num(p.v)))).join(' · ')}</div>` : ''}
    ${(c.puntos || []).map((p) => `<div class="nota">Punto ${esc(p.cta)}: ${p.lotes.filter((l) => l.m).map((l) => 'lote ' + esc(l.l || '¿?') + ' ' + bs(num(l.m))).join(' · ') || 'sin lotes'}</div>`).join('')}
